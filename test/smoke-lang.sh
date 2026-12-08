@@ -43,8 +43,8 @@ pkg-config --version
 
 echo "--> Verifying headless logic, offscreen Xvfb PNG capture, gdlint/gdformat, and C++ build"
 TMP_PROJ="$(mktemp -d)"
-TMP_PNG="/tmp/smoke-$$.png"
-trap 'rm -rf "${TMP_PROJ}" "${TMP_PNG}"' EXIT
+TMP_PNG="$(mktemp /tmp/smoke-XXXXXX.png)"
+trap 'rm -rf "${TMP_PROJ}"; rm -f "${TMP_PNG}"' EXIT
 
 cat <<'EOF' > "${TMP_PROJ}/project.godot"
 config_version=5
