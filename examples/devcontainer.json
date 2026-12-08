@@ -15,7 +15,7 @@
     "ALL_PROXY": "${localEnv:ALL_PROXY}",
     "all_proxy": "${localEnv:all_proxy}"
   },
-  "postCreateCommand": "for d in /cache /cache/xdg /cache/xdg-data /cache/xdg-config /cache/nuget /cache/scons; do [ -w \"$d\" ] || sudo chown -R \"$(id -u):$(id -g)\" \"$d\"; done",
+  "postCreateCommand": "for d in /cache /cache/xdg /cache/xdg-data /cache/xdg-config /cache/nuget /cache/scons; do [ -d \"$d\" ] || sudo mkdir -p \"$d\"; [ -w \"$d\" ] || sudo chown -R \"$(id -u):$(id -g)\" \"$d\"; done",
   "customizations": {
     "vscode": {
       "extensions": [
