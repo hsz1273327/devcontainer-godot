@@ -94,24 +94,34 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - variant: standard
-            tags: |
-              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.meta.outputs.full_tag }}
-              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:godot${{ needs.meta.outputs.godot_minor }}
-              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-            verify_tag: ${{ needs.meta.outputs.full_tag }}
-          - variant: dotnet
-            tags: |
-              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:godot${{ needs.meta.outputs.godot_version }}-dotnet-v${{ needs.meta.outputs.semver }}
-              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:godot${{ needs.meta.outputs.godot_minor }}-dotnet
-              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:dotnet
-            verify_tag: godot${{ needs.meta.outputs.godot_version }}-dotnet-v${{ needs.meta.outputs.semver }}
+        variant: [standard, dotnet]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+
+      - name: Prepare image tags
+        id: tags
+        run: |
+          BASE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+          if [ "${{ matrix.variant }}" = "standard" ]; then
+            FULL="${{ needs.meta.outputs.full_tag }}"
+            MINOR="godot${{ needs.meta.outputs.godot_minor }}"
+            LATEST="latest"
+          else
+            FULL="godot${{ needs.meta.outputs.godot_version }}-dotnet-v${{ needs.meta.outputs.semver }}"
+            MINOR="godot${{ needs.meta.outputs.godot_minor }}-dotnet"
+            LATEST="dotnet"
+          fi
+          {
+            echo "verify_tag=${FULL}"
+            echo "list<<EOF"
+            echo "${BASE}:${FULL}"
+            echo "${BASE}:${MINOR}"
+            echo "${BASE}:${LATEST}"
+            echo "EOF"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -135,13 +145,13 @@ jobs:
           build-args: |
             GODOT_VERSION=${{ needs.meta.outputs.godot_version }}
             VARIANT=${{ matrix.variant }}
-          tags: ${{ matrix.tags }}
+          tags: ${{ steps.tags.outputs.list }}
           cache-from: type=gha,scope=release-${{ matrix.variant }}
           cache-to: type=gha,mode=max,scope=release-${{ matrix.variant }}
 
       - name: Verify multi-arch manifest (${{ matrix.variant }})
         run: |
-          MANIFEST="$(docker buildx imagetools inspect "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.verify_tag }}")"
+          MANIFEST="$(docker buildx imagetools inspect "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.tags.outputs.verify_tag }}")"
           echo "${MANIFEST}"
           IFS=',' read -ra ARCHS <<< "${{ env.PLATFORMS }}"
           for arch in "${ARCHS[@]}"; do
