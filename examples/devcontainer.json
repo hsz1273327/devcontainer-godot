@@ -7,10 +7,15 @@
   ],
   "remoteEnv": {
     "HTTP_PROXY": "${localEnv:HTTP_PROXY}",
+    "http_proxy": "${localEnv:http_proxy}",
     "HTTPS_PROXY": "${localEnv:HTTPS_PROXY}",
+    "https_proxy": "${localEnv:https_proxy}",
     "NO_PROXY": "${localEnv:NO_PROXY}",
-    "ALL_PROXY": "${localEnv:ALL_PROXY}"
+    "no_proxy": "${localEnv:no_proxy}",
+    "ALL_PROXY": "${localEnv:ALL_PROXY}",
+    "all_proxy": "${localEnv:all_proxy}"
   },
+  "postCreateCommand": "for d in /cache /cache/xdg /cache/xdg-data /cache/xdg-config /cache/nuget /cache/scons; do [ -w \"$d\" ] || sudo chown -R \"$(id -u):$(id -g)\" \"$d\"; done",
   "customizations": {
     "vscode": {
       "extensions": [

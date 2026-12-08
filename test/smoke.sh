@@ -26,12 +26,19 @@ for dir in ${SMOKE_CACHE_DIRS}; do
     rm -f "${dir}/.smoke-write-test"
 done
 
-echo "==> 2. Checking common CLI tools"
+echo "==> 2. Checking common CLI tools and absence of forge CLIs"
 git --version
 rg --version
 fd --version
 jq --version
 curl --version | head -n 1
+
+for forbidden in gh tea; do
+    if command -v "${forbidden}" >/dev/null 2>&1; then
+        echo "ERROR: Forge CLI '${forbidden}' must not be installed in this image" >&2
+        exit 1
+    fi
+done
 
 echo "==> 3. Checking /usr/local/bin path isolation"
 FD_PATH="$(command -v fd)"

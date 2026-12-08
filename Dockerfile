@@ -11,20 +11,21 @@ FROM ${DOTNET_REGISTRY}/sdk:${DOTNET_VERSION}-bookworm-slim AS base-dotnet
 FROM base-${VARIANT} AS final
 
 LABEL org.opencontainers.image.source="https://github.com/hsz1273327/devcontainer-godot" \
-      org.opencontainers.image.description="Multi-arch Godot Dev Container images (GDScript & .NET variants) with gdtoolkit and C/C++ GDExtension toolchain for VS Code and workspace-mcp." \
+      org.opencontainers.image.description="Multi-arch Godot Dev Container images (GDScript & .NET variants) with offscreen Xvfb/Mesa rendering, gdtoolkit, and C/C++ GDExtension toolchain for VS Code and workspace-mcp." \
       org.opencontainers.image.licenses="MIT"
 
 ARG TARGETARCH
 ARG VARIANT=standard
 ARG APT_MIRROR=""
 ARG PIP_INDEX_URL=""
+ARG INSTALL_CJK_FONTS=true
 ARG GODOT_VERSION=4.7.2
 ARG GDTOOLKIT_VERSION=4.5.0
 ARG USERNAME=dev
 ARG USER_UID=1000
 ARG USER_GID=1000
 
-# Layer 1: Core utilities, Godot headless runtime libs, and C/C++ GDExtension toolchain
+# Layer 1: Core utilities, Xvfb + Mesa software rendering (llvmpipe/lavapipe), fonts, and C/C++ GDExtension toolchain
 # Forge CLIs (gh, tea) are intentionally omitted so platform tokens stay in the control plane / MCP.
 RUN set -eux; \
     if [ -n "${APT_MIRROR}" ]; then \
@@ -35,24 +36,36 @@ RUN set -eux; \
         fi; \
     fi; \
     apt-get update; \
+    CJK_PKGS=""; \
+    if [ "${INSTALL_CJK_FONTS}" = "true" ]; then \
+        CJK_PKGS="fonts-noto-cjk"; \
+    fi; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         bash \
         ca-certificates \
         cmake \
         curl \
         fd-find \
+        fontconfig \
+        fonts-dejavu-core \
+        ${CJK_PKGS} \
         g++ \
         gcc \
         git \
         jq \
+        libegl1 \
         libfontconfig1 \
         libgl1 \
+        libgl1-mesa-dri \
+        libgles2 \
         libvulkan1 \
         libxcursor1 \
         libxi6 \
         libxinerama1 \
         libxrandr2 \
         make \
+        mesa-utils \
+        mesa-vulkan-drivers \
         ninja-build \
         openssh-client \
         pkg-config \
@@ -63,7 +76,9 @@ RUN set -eux; \
         scons \
         sudo \
         unzip \
+        xauth \
         xvfb; \
+    fc-cache -f || true; \
     ln -sf /usr/bin/fdfind /usr/local/bin/fd; \
     rm -rf /var/lib/apt/lists/*
 
@@ -107,6 +122,8 @@ RUN set -eux; \
     ln -sf "/opt/godot/${BIN_NAME}" /usr/local/bin/godot; \
     ln -sf "/opt/godot/${BIN_NAME}" /usr/local/bin/godot4; \
     rm -rf /tmp/godot /tmp/godot.zip
+
+COPY --chmod=0755 bin/godot-xvfb /usr/local/bin/godot-xvfb
 
 # Layer 4: Non-root user, writable cache directories, and git safe.directory
 ENV GODOT_VARIANT=${VARIANT} \
