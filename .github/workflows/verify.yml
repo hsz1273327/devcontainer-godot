@@ -1,0 +1,53 @@
+name: Verify Image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_TAG: devcontainer-template:verify
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image locally
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ${{ env.IMAGE_TAG }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run smoke tests (default container)
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/test:/test:ro" \
+            "${{ env.IMAGE_TAG }}" \
+            bash /test/smoke.sh
+
+      - name: Run smoke tests with empty named cache volume
+        run: |
+          docker volume create verify-cache
+          docker run --rm \
+            -v "${{ github.workspace }}/test:/test:ro" \
+            -v verify-cache:/cache \
+            "${{ env.IMAGE_TAG }}" \
+            bash /test/smoke.sh
+
+      - name: Clean up test volumes
+        if: always()
+        run: |
+          docker volume rm -f verify-cache || true
