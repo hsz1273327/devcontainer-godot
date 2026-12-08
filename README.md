@@ -21,7 +21,7 @@ Standardized, lightweight, reproducible multi-architecture (`linux/amd64`, `linu
 | **Search & CLI** | `ripgrep` (`rg`), `fd`, `jq`, `curl`, `unzip`, `bash`, `xvfb` | Preinstalled for fast code search and headless automation |
 | **User & Cache** | Non-root `dev` (`1000:1000`), passwordless `sudo` | Writable `/cache` (`XDG_*`, `NUGET_PACKAGES`, `SCONS_CACHE`) |
 
-> **Why no `gh` or `tea`?** Forge CLIs are intentionally kept out of language Dev Containers so platform API tokens stay isolated in the control plane (`workspace-mcp`) or external MCP servers. Perform forge operations on the host, via the GitHub Web UI, or through the control plane / external MCP server.
+> **Why no `gh` or `tea`?** Forge CLIs are intentionally kept out of language Dev Containers so platform API tokens stay isolated in the control plane (`workspace-mcp`) or external MCP servers. Perform forge operations (such as creating pull requests or releases) on the host, via the GitHub Web UI, or through the control plane / external MCP server.
 
 ## Image Variants & Mirror Pulls
 
@@ -87,6 +87,15 @@ docker volume rm -f smoke-godot-cache
 1. Copy [`examples/devcontainer.json`](examples/devcontainer.json) to `.devcontainer/devcontainer.json` in your Godot project.
 2. Optionally swap `ghcr.io` to a mirror prefix (such as `ghcr.nju.edu.cn` or `ghcr.m.daocloud.io`) in `"image"`.
 3. Start the Dev Container via `workspace-mcp` (`devcontainer_control`) or `devcontainer up --workspace-folder .`.
+
+## Cutting a Release
+
+Create and publish a GitHub Release on the GitHub Web UI with a tag matching `godot<major>.<minor>.<patch>-v<semver>` (for example `godot4.7.2-v0.1.0`), trigger the `Release` workflow manually via `workflow_dispatch`, or run `gh` on the host (not inside the Dev Container):
+
+```bash
+# Run on the host (gh is intentionally not preinstalled in the Dev Container)
+gh release create godot4.7.2-v0.1.0 --title "godot4.7.2-v0.1.0" --generate-notes
+```
 
 ---
 
@@ -172,3 +181,12 @@ docker volume rm -f smoke-godot-cache
 1. 将 [`examples/devcontainer.json`](examples/devcontainer.json) 复制到 Godot 项目的 `.devcontainer/devcontainer.json`。
 2. 如宿主机使用镜像加速，可将 `"image"` 中的 `ghcr.io` 替换为 `ghcr.nju.edu.cn` 或 `ghcr.m.daocloud.io`。
 3. 通过 `workspace-mcp` 的 `devcontainer_control` 或 `devcontainer up --workspace-folder .` 启动容器。
+
+### 发布新版本
+
+在 GitHub 网页端创建并发布标签格式为 `godot<major>.<minor>.<patch>-v<semver>`（如 `godot4.7.2-v0.1.0`）的 Release、通过 `workflow_dispatch` 手动触发 `Release` 工作流，或在宿主机使用 `gh` 执行（Dev Container 镜像内不含 `gh`）：
+
+```bash
+# 在宿主机执行（Dev Container 镜像内故意不预装 gh）
+gh release create godot4.7.2-v0.1.0 --title "godot4.7.2-v0.1.0" --generate-notes
+```
