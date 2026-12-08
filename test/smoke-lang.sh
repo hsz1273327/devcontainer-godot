@@ -1,9 +1,83 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# TODO: Add language/runtime-specific checks here, for example:
-# 1. Verify runtime version matches EXPECTED_RUNTIME_VERSION
-# 2. Verify pinned dev tools exist in /usr/local/bin and respond to --version
-# 3. Create a minimal project in mktemp -d and run build / test / lint checks
+EXPECTED_GODOT_VERSION="${EXPECTED_GODOT_VERSION:-4.7.2}"
+EXPECTED_VARIANT="${EXPECTED_VARIANT:-${GODOT_VARIANT:-standard}}"
 
-echo "Language-specific smoke hook executed (customize test/smoke-lang.sh for your runtime)."
+echo "--> Checking Godot CLI and gdtoolkit versions"
+GODOT_VER_OUT="$(godot --version)"
+echo "godot --version: ${GODOT_VER_OUT}"
+if [[ "${GODOT_VER_OUT}" != "${EXPECTED_GODOT_VERSION}"* ]]; then
+    echo "ERROR: Expected Godot version ${EXPECTED_GODOT_VERSION}, got: ${GODOT_VER_OUT}" >&2
+    exit 1
+fi
+
+godot4 --version
+gdlint --version
+gdformat --version
+gdparse --version || true
+
+echo "--> Checking /usr/local/bin path isolation for Godot tools"
+for tool in godot godot4 gdlint gdformat gdparse gdradon; do
+    TOOL_PATH="$(command -v "${tool}")"
+    if [ "${TOOL_PATH}" != "/usr/local/bin/${tool}" ]; then
+        echo "ERROR: Expected ${tool} at /usr/local/bin/${tool}, got ${TOOL_PATH}" >&2
+        exit 1
+    fi
+done
+
+if [ "${EXPECTED_VARIANT}" = "dotnet" ]; then
+    echo "--> Checking .NET SDK for dotnet variant"
+    dotnet --version
+fi
+
+echo "--> Checking C/C++ GDExtension toolchain"
+gcc --version | head -n 1
+g++ --version | head -n 1
+scons --version | head -n 2
+cmake --version | head -n 1
+ninja --version
+make --version | head -n 1
+pkg-config --version
+
+echo "--> Verifying headless Godot project check, gdlint, gdformat, and C++ build"
+TMP_PROJ="$(mktemp -d)"
+trap 'rm -rf "${TMP_PROJ}"' EXIT
+
+cat <<'EOF' > "${TMP_PROJ}/project.godot"
+config_version=5
+
+[application]
+config/name="SmokeTest"
+EOF
+
+cat <<'EOF' > "${TMP_PROJ}/main.gd"
+extends Node
+
+
+func _ready() -> void:
+	print("smoke_ok")
+EOF
+
+cat <<'EOF' > "${TMP_PROJ}/native_check.cpp"
+#include <iostream>
+
+int main() {
+	std::cout << "cpp_ok" << std::endl;
+	return 0;
+}
+EOF
+
+cat <<'EOF' > "${TMP_PROJ}/SConstruct"
+env = Environment()
+env.Program(target="native_check", source=["native_check.cpp"])
+EOF
+
+(
+    cd "${TMP_PROJ}"
+    gdlint main.gd
+    gdformat --check main.gd
+    godot --headless --path "${TMP_PROJ}" --quit
+    scons -Q
+    ./native_check
+)

@@ -1,132 +1,174 @@
-# devcontainer-template
+# devcontainer-godot
 
-[![Verify Image](https://github.com/hsz1273327/devcontainer-template/actions/workflows/verify.yml/badge.svg)](https://github.com/hsz1273327/devcontainer-template/actions/workflows/verify.yml)
-[![Release](https://github.com/hsz1273327/devcontainer-template/actions/workflows/release.yml/badge.svg)](https://github.com/hsz1273327/devcontainer-template/actions/workflows/release.yml)
+[![Verify Image](https://github.com/hsz1273327/devcontainer-godot/actions/workflows/verify.yml/badge.svg)](https://github.com/hsz1273327/devcontainer-godot/actions/workflows/verify.yml)
+[![Release](https://github.com/hsz1273327/devcontainer-godot/actions/workflows/release.yml/badge.svg)](https://github.com/hsz1273327/devcontainer-godot/actions/workflows/release.yml)
 
 **English** | [简体中文](#简体中文)
 
-GitHub Template Repository for standardized, lightweight, reproducible multi-architecture (`linux/amd64`, `linux/arm64`) Dev Container base images designed for [`hsz1273327/workspace-mcp`](https://github.com/hsz1273327/workspace-mcp), VS Code Dev Containers, and `devcontainer` CLI.
+Standardized, lightweight, reproducible multi-architecture (`linux/amd64`, `linux/arm64`) Godot Dev Container images with **GDScript (`standard`)** and **`.NET / C#` (`dotnet`)** variants, `gdtoolkit`, and a full C/C++ GDExtension toolchain. Designed for [`hsz1273327/workspace-mcp`](https://github.com/hsz1273327/workspace-mcp), VS Code Dev Containers, and `devcontainer` CLI.
 
 ---
 
-## Built-in Design Conventions
+## Features & Included Tools
 
-- **Non-root default user**: `dev` (`1000:1000`) with passwordless `sudo`, pre-chowned `/cache` and `/workspaces`, and global `git safe.directory '*'`.
-- **Tool path isolation**: Language/dev binaries go into `/usr/local/bin` so mounting named cache volumes never shadows preinstalled tools.
-- **No forge CLIs (`gh` / `tea`)**: Keep language Dev Containers focused on local coding, building, testing, and debugging; keep platform API tokens isolated in the control plane (`workspace-mcp`) or external MCP servers.
-- **Configurable mirrors & zero hardcoded secrets**: Supports `BASE_REGISTRY`, `APT_MIRROR`, and runtime proxy forwarding (`remoteEnv`) with zero credentials baked into the image.
-- **Two-layer smoke testing**: `test/smoke.sh` verifies common container invariants (UID, sudo, cache permissions, common CLIs, `safe.directory`), and automatically invokes `test/smoke-lang.sh` for runtime-specific checks.
-- **Release-driven multi-arch publishing**: Publishing a GitHub Release tagged `<runtime><version>-v<semver>` (e.g. `go1.25-v0.1.0`, `node22-v0.1.0`, `godot4.4-v0.1.0`) runs smoke tests and publishes `<full-tag>`, `<runtime><version>`, and `latest` to GHCR.
+| Category | Tool / Component | Default Version / Notes |
+| :--- | :--- | :--- |
+| **Godot Engine** | `godot`, `godot4` (headless + graphics libs) | `4.7.2-stable` (`ARG GODOT_VERSION=4.7.2`, `VARIANT=standard\|dotnet`) |
+| **GDScript Toolkit** | `gdlint`, `gdformat`, `gdparse`, `gdradon` | `gdtoolkit 4.5.0` (isolated venv in `/opt/gdtoolkit`, linked to `/usr/local/bin`) |
+| **C/C++ GDExtension** | `gcc`, `g++`, `scons`, `cmake`, `ninja`, `make`, `pkg-config` | Ready for `godot-cpp` / native performance extensions |
+| **.NET Variant (Optional)** | `.NET SDK 8.0` + `GodotSharp` | Included when `VARIANT=dotnet` (`godot4.7.2-dotnet-v0.1.0`) |
+| **Local Git** | `git`, `openssh-client` | Global `safe.directory '*'` |
+| **Search & CLI** | `ripgrep` (`rg`), `fd`, `jq`, `curl`, `unzip`, `bash`, `xvfb` | Preinstalled for fast code search and headless automation |
+| **User & Cache** | Non-root `dev` (`1000:1000`), passwordless `sudo` | Writable `/cache` (`XDG_*`, `NUGET_PACKAGES`, `SCONS_CACHE`) |
 
-## How to Create a New `devcontainer-*` Repository
+> **Why no `gh` or `tea`?** Forge CLIs are intentionally kept out of language Dev Containers so platform API tokens stay isolated in the control plane (`workspace-mcp`) or external MCP servers. Perform forge operations on the host, via the GitHub Web UI, or through the control plane / external MCP server.
 
-1. Click **Use this template → Create a new repository** on GitHub (e.g. `devcontainer-node-electron` or `devcontainer-godot4`).
-2. Clone the new repo and run the helper script to replace template placeholders:
+## Image Variants & Mirror Pulls
 
-   ```bash
-   bash scripts/init.sh --repo devcontainer-node-electron --tag node22-v0.1.0 --delete-self
-   ```
+Published to `ghcr.io/hsz1273327/devcontainer-godot` when a GitHub Release with a tag matching `godot<major>.<minor>.<patch>-v<semver>` (e.g. `godot4.7.2-v0.1.0`) is published:
 
-3. Customize the 4 language-specific files:
-   - `Dockerfile`: Swap the base image, add pinned language tools into `/usr/local/bin`, and define cache directories under `/cache`.
-   - `test/smoke-lang.sh`: Add runtime version checks and a minimal build/test smoke check.
-   - `examples/devcontainer.json`: Update cache volume mounts, runtime env vars, and VS Code extensions.
-   - `.github/workflows/verify.yml` & `release.yml`: Adjust `PLATFORMS`, `RUNTIME_BUILD_ARG`, and cache volume mounts if needed.
-4. Push to `main` to confirm `Verify Image` passes, then publish a GitHub Release to push multi-arch images to GHCR.
+| Variant | Published Tags (example: `godot4.7.2-v0.1.0`) |
+| :--- | :--- |
+| `standard` (GDScript + GDExtension) | `godot4.7.2-v0.1.0`, `godot4.7`, `latest` |
+| `dotnet` (.NET 8 SDK + GodotSharp + GDExtension) | `godot4.7.2-dotnet-v0.1.0`, `godot4.7-dotnet`, `dotnet` |
+
+```bash
+# Official GHCR
+docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
+docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-dotnet-v0.1.0
+
+# Mirror registries
+docker pull ghcr.nju.edu.cn/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
+docker pull ghcr.m.daocloud.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
+```
+
+## Build Arguments
+
+| Argument | Default | Description |
+| :--- | :--- | :--- |
+| `GODOT_VERSION` | `4.7.2` | Godot Engine stable release version |
+| `VARIANT` | `standard` | Image variant (`standard` or `dotnet`) |
+| `DOTNET_VERSION` | `8.0` | `.NET SDK` base version when `VARIANT=dotnet` |
+| `BASE_REGISTRY` | `docker.io/library` | Base Debian registry prefix (override for Docker Hub mirrors) |
+| `DOTNET_REGISTRY` | `mcr.microsoft.com/dotnet` | `.NET` base registry prefix when `VARIANT=dotnet` |
+| `APT_MIRROR` | `""` | Optional Debian APT mirror (e.g. `https://mirrors.tuna.tsinghua.edu.cn/debian`) |
+| `PIP_INDEX_URL` | `""` | Optional PyPI mirror for `gdtoolkit` (e.g. `https://pypi.tuna.tsinghua.edu.cn/simple`) |
+| `GDTOOLKIT_VERSION` | `4.5.0` | Pinned `gdtoolkit` version |
+| `USERNAME` / `USER_UID` / `USER_GID` | `dev` / `1000` / `1000` | Default non-root user configuration |
 
 ## Local Build & Smoke Test
 
 ```bash
-# Standard build
-docker build -t devcontainer-template:local .
+# Standard variant
+docker build -t devcontainer-godot:local .
 
-# Build with registry & APT mirrors
+# .NET variant
+docker build --build-arg VARIANT=dotnet -t devcontainer-godot:dotnet .
+
+# Build with mirrors
 docker build \
   --build-arg BASE_REGISTRY=docker.m.daocloud.io/library \
   --build-arg APT_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/debian \
-  -t devcontainer-template:local .
+  --build-arg PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
+  -t devcontainer-godot:local .
 
-# Smoke test with an empty named cache volume
-docker volume create smoke-cache
+# Run smoke test with fresh named cache volume
+docker volume create smoke-godot-cache
 docker run --rm \
   -v "$PWD/test:/test:ro" \
-  -v smoke-cache:/cache \
-  devcontainer-template:local \
+  -v smoke-godot-cache:/cache \
+  devcontainer-godot:local \
   bash /test/smoke.sh
-docker volume rm -f smoke-cache
+docker volume rm -f smoke-godot-cache
 ```
 
-## Mirror Pull Examples
+## Integrating with `workspace-mcp` (or Any Godot Repo)
 
-```bash
-# Official GHCR
-docker pull ghcr.io/hsz1273327/devcontainer-template:debian12-v0.1.0
-
-# Mirror registries
-docker pull ghcr.nju.edu.cn/hsz1273327/devcontainer-template:debian12-v0.1.0
-docker pull ghcr.m.daocloud.io/hsz1273327/devcontainer-template:debian12-v0.1.0
-```
+1. Copy [`examples/devcontainer.json`](examples/devcontainer.json) to `.devcontainer/devcontainer.json` in your Godot project.
+2. Optionally swap `ghcr.io` to a mirror prefix (such as `ghcr.nju.edu.cn` or `ghcr.m.daocloud.io`) in `"image"`.
+3. Start the Dev Container via `workspace-mcp` (`devcontainer_control`) or `devcontainer up --workspace-folder .`.
 
 ---
 
 ## 简体中文
 
-面向 [`hsz1273327/workspace-mcp`](https://github.com/hsz1273327/workspace-mcp)、VS Code Dev Containers 与 `devcontainer` CLI 的多架构（`linux/amd64`、`linux/arm64`）Dev Container 基础镜像 GitHub 模板仓库。
+面向 [`hsz1273327/workspace-mcp`](https://github.com/hsz1273327/workspace-mcp)、VS Code Dev Containers 与 `devcontainer` CLI 的多架构（`linux/amd64`、`linux/arm64`）Godot Dev Container 基础镜像，提供 **GDScript 标准版（`standard`）** 与 **`.NET / C#` 变体（`dotnet`）**，内置 `gdtoolkit` 及完整 C/C++ GDExtension 构建工具链。
 
-### 内置工程约定
+### 核心特性与预装工具
 
-- **非 root 默认用户**：内置 `dev`（`1000:1000`）与免密 `sudo`，预置可写 `/cache` 与 `/workspaces` 目录以及全局 `git safe.directory '*'`。
-- **工具路径隔离**：所有预装开发工具统一安装到 `/usr/local/bin`，避免挂载命名缓存卷时覆盖预装二进制。
-- **不含平台 CLI（`gh` / `tea`）**：语言 Dev Container 专注本地编码、编译、测试与调试；代码托管平台 Token 与远端仓库操作统一收敛在控制面（`workspace-mcp`）或外部 MCP 中。
-- **镜像源可配、零硬编码凭据**：构建期支持 `BASE_REGISTRY`、`APT_MIRROR`，运行期通过 `remoteEnv` 透传代理变量，镜像内不写入任何凭据。
-- **两层冒烟测试**：`test/smoke.sh` 负责通用校验（UID、`sudo`、缓存目录可写、通用 CLI、`safe.directory`），并自动调用 `test/smoke-lang.sh` 执行语言专属验证。
-- **Release 驱动多架构发布**：发布标签格式为 `<runtime><version>-v<semver>`（如 `go1.25-v0.1.0`、`node22-v0.1.0`、`godot4.4-v0.1.0`）的 GitHub Release 后，自动执行冒烟验证并推送 `<full-tag>`、`<runtime><version>`、`latest` 到 GHCR。
+| 类别 | 组件 / 工具 | 默认版本与说明 |
+| :--- | :--- | :--- |
+| **Godot 引擎** | `godot`、`godot4`（无头模式与系统图形库） | `4.7.2-stable`（`ARG GODOT_VERSION=4.7.2`，支持 `VARIANT=standard\|dotnet`） |
+| **GDScript 工具链** | `gdlint`、`gdformat`、`gdparse`、`gdradon` | `gdtoolkit 4.5.0`（独立安装于 `/opt/gdtoolkit`，软链至 `/usr/local/bin`） |
+| **C/C++ GDExtension** | `gcc`、`g++`、`scons`、`cmake`、`ninja`、`make`、`pkg-config` | 开箱支持 `godot-cpp` 与原生 C/C++ 性能优化扩展编译 |
+| **.NET 变体（可选）** | `.NET SDK 8.0` + `GodotSharp` | 当 `VARIANT=dotnet` 时内置（对应标签 `godot4.7.2-dotnet-v0.1.0`） |
+| **本地 Git** | `git`、`openssh-client` | 已预置全局 `safe.directory '*'` |
+| **检索与脚本工具** | `ripgrep`（`rg`）、`fd`、`jq`、`curl`、`unzip`、`bash`、`xvfb` | 满足代码搜索、接口调试与无头自动化需求 |
+| **用户与缓存隔离** | 非 root 用户 `dev`（`1000:1000`），免密 `sudo` | 统一可写缓存目录 `/cache`（`XDG_*`、`NUGET_PACKAGES`、`SCONS_CACHE`） |
 
-### 基于模板新建 `devcontainer-*` 仓库
+> **关于不包含 `gh` / `tea`**：本镜像定位为纯粹的本地开发/编译/测试沙箱，不包含代码托管平台 CLI，以便将平台 Token 与远端仓库操作统一收敛在控制面（`workspace-mcp`）或外部 MCP 中。涉及 PR、Release 等托管平台操作请在宿主机、GitHub 网页端或控制面/外部 MCP 中执行。
 
-1. 在 GitHub 点击 **Use this template → Create a new repository**（如 `devcontainer-node-electron` 或 `devcontainer-godot4`）。
-2. 克隆新仓库并运行初始化脚本批量替换占位符：
+### 镜像变体与镜像源拉取
 
-   ```bash
-   bash scripts/init.sh --repo devcontainer-node-electron --tag node22-v0.1.0 --delete-self
-   ```
+在 GitHub 发布标签格式为 `godot<major>.<minor>.<patch>-v<semver>`（如 `godot4.7.2-v0.1.0`）的 Release 后，GitHub Actions 会自动对两个变体执行冒烟验证并推送多架构镜像到 `ghcr.io/hsz1273327/devcontainer-godot`：
 
-3. 按目标语言修改 4 处文件：
-   - `Dockerfile`：替换基础镜像、将锁定版本的语言工具安装到 `/usr/local/bin`，并配置独立缓存目录。
-   - `test/smoke-lang.sh`：补充运行时版本检查与最小工程编译/测试验证。
-   - `examples/devcontainer.json`：调整缓存命名卷挂载、环境变量与 VS Code 推荐扩展。
-   - `.github/workflows/verify.yml` 与 `release.yml`：按需调整 `PLATFORMS`、`RUNTIME_BUILD_ARG` 及测试缓存卷。
-4. 推送到 `main` 确认 `Verify Image` 通过，再发布 GitHub Release 触发多架构镜像推送。
+| 变体 | 推送标签示例（以 `godot4.7.2-v0.1.0` 为例） |
+| :--- | :--- |
+| `standard`（GDScript + GDExtension） | `godot4.7.2-v0.1.0`、`godot4.7`、`latest` |
+| `dotnet`（.NET 8 SDK + GodotSharp + GDExtension） | `godot4.7.2-dotnet-v0.1.0`、`godot4.7-dotnet`、`dotnet` |
+
+```bash
+# 官方 GHCR
+docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
+docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-dotnet-v0.1.0
+
+# 镜像源加速
+docker pull ghcr.nju.edu.cn/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
+docker pull ghcr.m.daocloud.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
+```
+
+### 构建参数说明
+
+| 参数 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| `GODOT_VERSION` | `4.7.2` | Godot Engine 稳定版版本号 |
+| `VARIANT` | `standard` | 镜像变体（`standard` 或 `dotnet`） |
+| `DOTNET_VERSION` | `8.0` | `VARIANT=dotnet` 时使用的 `.NET SDK` 基础版本 |
+| `BASE_REGISTRY` | `docker.io/library` | Debian 基础镜像仓库前缀 |
+| `DOTNET_REGISTRY` | `mcr.microsoft.com/dotnet` | `VARIANT=dotnet` 时使用的 `.NET` 基础镜像前缀 |
+| `APT_MIRROR` | `""` | 可选 Debian APT 镜像源（如 `https://mirrors.tuna.tsinghua.edu.cn/debian`） |
+| `PIP_INDEX_URL` | `""` | 可选 `gdtoolkit` PyPI 镜像源（如 `https://pypi.tuna.tsinghua.edu.cn/simple`） |
+| `GDTOOLKIT_VERSION` | `4.5.0` | 锁定的 `gdtoolkit` 版本 |
+| `USERNAME` / `USER_UID` / `USER_GID` | `dev` / `1000` / `1000` | 默认非 root 用户配置 |
 
 ### 本地构建与冒烟测试
 
 ```bash
-# 默认构建
-docker build -t devcontainer-template:local .
+# 标准版构建
+docker build -t devcontainer-godot:local .
+
+# .NET 版构建
+docker build --build-arg VARIANT=dotnet -t devcontainer-godot:dotnet .
 
 # 使用镜像源构建
 docker build \
   --build-arg BASE_REGISTRY=docker.m.daocloud.io/library \
   --build-arg APT_MIRROR=https://mirrors.tuna.tsinghua.edu.cn/debian \
-  -t devcontainer-template:local .
+  --build-arg PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple \
+  -t devcontainer-godot:local .
 
 # 挂载全新空命名卷运行冒烟测试
-docker volume create smoke-cache
+docker volume create smoke-godot-cache
 docker run --rm \
   -v "$PWD/test:/test:ro" \
-  -v smoke-cache:/cache \
-  devcontainer-template:local \
+  -v smoke-godot-cache:/cache \
+  devcontainer-godot:local \
   bash /test/smoke.sh
-docker volume rm -f smoke-cache
+docker volume rm -f smoke-godot-cache
 ```
 
-### 镜像拉取示例
+### 在 `workspace-mcp` 中接入 `.devcontainer/devcontainer.json`
 
-```bash
-# 官方 GHCR
-docker pull ghcr.io/hsz1273327/devcontainer-template:debian12-v0.1.0
-
-# 镜像源加速
-docker pull ghcr.nju.edu.cn/hsz1273327/devcontainer-template:debian12-v0.1.0
-docker pull ghcr.m.daocloud.io/hsz1273327/devcontainer-template:debian12-v0.1.0
-```
+1. 将 [`examples/devcontainer.json`](examples/devcontainer.json) 复制到 Godot 项目的 `.devcontainer/devcontainer.json`。
+2. 如宿主机使用镜像加速，可将 `"image"` 中的 `ghcr.io` 替换为 `ghcr.nju.edu.cn` 或 `ghcr.m.daocloud.io`。
+3. 通过 `workspace-mcp` 的 `devcontainer_control` 或 `devcontainer up --workspace-folder .` 启动容器。

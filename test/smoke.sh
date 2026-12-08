@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SMOKE_CACHE_DIRS="${SMOKE_CACHE_DIRS:-/cache}"
+SMOKE_CACHE_DIRS="${SMOKE_CACHE_DIRS:-/cache/xdg /cache/xdg-data /cache/xdg-config /cache/nuget /cache/scons}"
 
 echo "==> 1. Checking non-root identity, sudo, and cache directory permissions"
 UID_ACTUAL="$(id -u)"
