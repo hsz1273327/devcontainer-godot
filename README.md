@@ -18,7 +18,7 @@ Standardized, lightweight, reproducible multi-architecture (`linux/amd64`, `linu
 | **Fonts** | `fontconfig`, `fonts-dejavu-core`, `fonts-noto-cjk` | Prevents missing-glyph boxes in English & Chinese UI screenshots |
 | **GDScript Toolkit** | `gdlint`, `gdformat`, `gdparse`, `gdradon` | `gdtoolkit 4.5.0` (isolated venv in `/opt/gdtoolkit`, linked to `/usr/local/bin`) |
 | **C/C++ GDExtension** | `gcc`, `g++`, `scons`, `cmake`, `ninja`, `make`, `pkg-config` | Ready for `godot-cpp` / native performance extensions |
-| **.NET Variant (Optional)** | `.NET SDK 8.0` + `GodotSharp` | Included when `VARIANT=dotnet` (`godot4.7.2-dotnet-v0.1.0`) |
+| **.NET Variant (Optional)** | `.NET SDK 8.0` + `GodotSharp` | Included when `VARIANT=dotnet` (`godot4.7.2-dotnet-v0.2.0`) |
 | **Local Git** | `git`, `openssh-client` | Global `safe.directory '*'` |
 | **Search & CLI** | `ripgrep` (`rg`), `fd`, `jq`, `curl`, `unzip`, `bash` | Preinstalled for fast code search and scripting |
 | **User & Cache** | Non-root `dev` (`1000:1000`), passwordless `sudo` | Writable `/cache` (`XDG_*`, `NUGET_PACKAGES`, `SCONS_CACHE`) |
@@ -43,21 +43,21 @@ GODOT_RENDERING_DRIVER=vulkan godot-xvfb --path . res://tests/visual/capture.tsc
 
 ## Image Variants & Mirror Pulls
 
-Published to `ghcr.io/hsz1273327/devcontainer-godot` when a GitHub Release with a tag matching `godot<major>.<minor>.<patch>-v<semver>` (e.g. `godot4.7.2-v0.1.0`) is published:
+Published to `ghcr.io/hsz1273327/devcontainer-godot` when a GitHub Release with a tag matching `godot<major>.<minor>.<patch>-v<semver>` (e.g. `godot4.7.2-v0.2.0`) is published:
 
-| Variant | Published Tags (example: `godot4.7.2-v0.1.0`) |
+| Variant | Published Tags (example: `godot4.7.2-v0.2.0`) |
 | :--- | :--- |
-| `standard` (GDScript + GDExtension) | `godot4.7.2-v0.1.0`, `godot4.7`, `latest` |
-| `dotnet` (.NET 8 SDK + GodotSharp + GDExtension) | `godot4.7.2-dotnet-v0.1.0`, `godot4.7-dotnet`, `dotnet` |
+| `standard` (GDScript + GDExtension) | `godot4.7.2-v0.2.0`, `godot4.7`, `latest` |
+| `dotnet` (.NET 8 SDK + GodotSharp + GDExtension) | `godot4.7.2-dotnet-v0.2.0`, `godot4.7-dotnet`, `dotnet` |
 
 ```bash
 # Official GHCR
-docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
-docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-dotnet-v0.1.0
+docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.2.0
+docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-dotnet-v0.2.0
 
 # Mirror registries
-docker pull ghcr.nju.edu.cn/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
-docker pull ghcr.m.daocloud.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
+docker pull ghcr.nju.edu.cn/hsz1273327/devcontainer-godot:godot4.7.2-v0.2.0
+docker pull ghcr.m.daocloud.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.2.0
 ```
 
 ## Build Arguments
@@ -109,11 +109,11 @@ docker volume rm -f smoke-godot-cache
 
 ## Cutting a Release
 
-Create and publish a GitHub Release on the GitHub Web UI with a tag matching `godot<major>.<minor>.<patch>-v<semver>` (for example `godot4.7.2-v0.1.0`), trigger the `Release` workflow manually via `workflow_dispatch`, or run `gh` on the host (not inside the Dev Container):
+Create and publish a GitHub Release on the GitHub Web UI with a tag matching `godot<major>.<minor>.<patch>-v<semver>` (for example `godot4.7.2-v0.2.0`), trigger the `Release` workflow manually via `workflow_dispatch`, or run `gh` on the host (not inside the Dev Container):
 
 ```bash
 # Run on the host (gh is intentionally not preinstalled in the Dev Container)
-gh release create godot4.7.2-v0.1.0 --title "godot4.7.2-v0.1.0" --generate-notes
+gh release create godot4.7.2-v0.2.0 --title "godot4.7.2-v0.2.0" --generate-notes
 ```
 
 ---
@@ -131,7 +131,7 @@ gh release create godot4.7.2-v0.1.0 --title "godot4.7.2-v0.1.0" --generate-notes
 | **字体支持** | `fontconfig`、`fonts-dejavu-core`、`fonts-noto-cjk` | 保障英文与中文 UI 截屏不出现缺字方块 |
 | **GDScript 工具链** | `gdlint`、`gdformat`、`gdparse`、`gdradon` | `gdtoolkit 4.5.0`（独立安装于 `/opt/gdtoolkit`，软链至 `/usr/local/bin`） |
 | **C/C++ GDExtension** | `gcc`、`g++`、`scons`、`cmake`、`ninja`、`make`、`pkg-config` | 开箱支持 `godot-cpp` 与原生 C/C++ 性能优化扩展编译 |
-| **.NET 变体（可选）** | `.NET SDK 8.0` + `GodotSharp` | 当 `VARIANT=dotnet` 时内置（对应标签 `godot4.7.2-dotnet-v0.1.0`） |
+| **.NET 变体（可选）** | `.NET SDK 8.0` + `GodotSharp` | 当 `VARIANT=dotnet` 时内置（对应标签 `godot4.7.2-dotnet-v0.2.0`） |
 | **本地 Git** | `git`、`openssh-client` | 已预置全局 `safe.directory '*'` |
 | **检索与脚本工具** | `ripgrep`（`rg`）、`fd`、`jq`、`curl`、`unzip`、`bash` | 满足代码搜索、接口调试与脚本自动化需求 |
 | **用户与缓存隔离** | 非 root 用户 `dev`（`1000:1000`），免密 `sudo` | 统一可写缓存目录 `/cache`（`XDG_*`、`NUGET_PACKAGES`、`SCONS_CACHE`） |
@@ -156,21 +156,21 @@ GODOT_RENDERING_DRIVER=vulkan godot-xvfb --path . res://tests/visual/capture.tsc
 
 ### 镜像变体与镜像源拉取
 
-在 GitHub 发布标签格式为 `godot<major>.<minor>.<patch>-v<semver>`（如 `godot4.7.2-v0.1.0`）的 Release 后，GitHub Actions 会自动对两个变体执行冒烟验证并推送多架构镜像到 `ghcr.io/hsz1273327/devcontainer-godot`：
+在 GitHub 发布标签格式为 `godot<major>.<minor>.<patch>-v<semver>`（如 `godot4.7.2-v0.2.0`）的 Release 后，GitHub Actions 会自动对两个变体执行冒烟验证并推送多架构镜像到 `ghcr.io/hsz1273327/devcontainer-godot`：
 
-| 变体 | 推送标签示例（以 `godot4.7.2-v0.1.0` 为例） |
+| 变体 | 推送标签示例（以 `godot4.7.2-v0.2.0` 为例） |
 | :--- | :--- |
-| `standard`（GDScript + GDExtension） | `godot4.7.2-v0.1.0`、`godot4.7`、`latest` |
-| `dotnet`（.NET 8 SDK + GodotSharp + GDExtension） | `godot4.7.2-dotnet-v0.1.0`、`godot4.7-dotnet`、`dotnet` |
+| `standard`（GDScript + GDExtension） | `godot4.7.2-v0.2.0`、`godot4.7`、`latest` |
+| `dotnet`（.NET 8 SDK + GodotSharp + GDExtension） | `godot4.7.2-dotnet-v0.2.0`、`godot4.7-dotnet`、`dotnet` |
 
 ```bash
 # 官方 GHCR
-docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
-docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-dotnet-v0.1.0
+docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.2.0
+docker pull ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-dotnet-v0.2.0
 
 # 镜像源加速
-docker pull ghcr.nju.edu.cn/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
-docker pull ghcr.m.daocloud.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0
+docker pull ghcr.nju.edu.cn/hsz1273327/devcontainer-godot:godot4.7.2-v0.2.0
+docker pull ghcr.m.daocloud.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.2.0
 ```
 
 ### 构建参数说明
@@ -222,9 +222,9 @@ docker volume rm -f smoke-godot-cache
 
 ### 发布新版本
 
-在 GitHub 网页端创建并发布标签格式为 `godot<major>.<minor>.<patch>-v<semver>`（如 `godot4.7.2-v0.1.0`）的 Release、通过 `workflow_dispatch` 手动触发 `Release` 工作流，或在宿主机使用 `gh` 执行（Dev Container 镜像内不含 `gh`）：
+在 GitHub 网页端创建并发布标签格式为 `godot<major>.<minor>.<patch>-v<semver>`（如 `godot4.7.2-v0.2.0`）的 Release、通过 `workflow_dispatch` 手动触发 `Release` 工作流，或在宿主机使用 `gh` 执行（Dev Container 镜像内不含 `gh`）：
 
 ```bash
 # 在宿主机执行（Dev Container 镜像内故意不预装 gh）
-gh release create godot4.7.2-v0.1.0 --title "godot4.7.2-v0.1.0" --generate-notes
+gh release create godot4.7.2-v0.2.0 --title "godot4.7.2-v0.2.0" --generate-notes
 ```

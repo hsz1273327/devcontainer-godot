@@ -1,6 +1,6 @@
 {
   "name": "Godot Dev Container",
-  "image": "ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.1.0",
+  "image": "ghcr.io/hsz1273327/devcontainer-godot:godot4.7.2-v0.2.0",
   "remoteUser": "dev",
   "mounts": [
     "source=devcontainer-godot-cache,target=/cache,type=volume"
