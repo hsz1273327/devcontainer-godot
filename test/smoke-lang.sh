@@ -40,7 +40,7 @@ ninja --version
 make --version | head -n 1
 pkg-config --version
 
-echo "--> Verifying headless Godot project check, gdlint, gdformat, and C++ build"
+echo "--> Verifying headless Godot script execution, gdlint, gdformat, and C++ build"
 TMP_PROJ="$(mktemp -d)"
 trap 'rm -rf "${TMP_PROJ}"' EXIT
 
@@ -52,11 +52,12 @@ config/name="SmokeTest"
 EOF
 
 cat <<'EOF' > "${TMP_PROJ}/main.gd"
-extends Node
+extends SceneTree
 
 
-func _ready() -> void:
+func _init() -> void:
 	print("smoke_ok")
+	quit()
 EOF
 
 cat <<'EOF' > "${TMP_PROJ}/native_check.cpp"
@@ -77,7 +78,9 @@ EOF
     cd "${TMP_PROJ}"
     gdlint main.gd
     gdformat --check main.gd
-    godot --headless --path "${TMP_PROJ}" --quit
+    GODOT_OUT="$(godot --headless --path "${TMP_PROJ}" --script main.gd)"
+    echo "${GODOT_OUT}"
+    echo "${GODOT_OUT}" | grep -q "smoke_ok"
     scons -Q
-    ./native_check
+    ./native_check | grep -q "cpp_ok"
 )
