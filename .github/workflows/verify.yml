@@ -9,12 +9,13 @@ on:
 permissions:
   contents: read
 
-env:
-  IMAGE_TAG: devcontainer-template:verify
-
 jobs:
   verify:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [standard, dotnet]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -22,32 +23,36 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build image locally
+      - name: Build image locally (${{ matrix.variant }})
         uses: docker/build-push-action@v6
         with:
           context: .
           load: true
-          tags: ${{ env.IMAGE_TAG }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          build-args: |
+            VARIANT=${{ matrix.variant }}
+          tags: devcontainer-godot:verify-${{ matrix.variant }}
+          cache-from: type=gha,scope=verify-${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=verify-${{ matrix.variant }}
 
       - name: Run smoke tests (default container)
         run: |
           docker run --rm \
+            -e "EXPECTED_VARIANT=${{ matrix.variant }}" \
             -v "${{ github.workspace }}/test:/test:ro" \
-            "${{ env.IMAGE_TAG }}" \
+            "devcontainer-godot:verify-${{ matrix.variant }}" \
             bash /test/smoke.sh
 
       - name: Run smoke tests with empty named cache volume
         run: |
-          docker volume create verify-cache
+          docker volume create "verify-godot-cache-${{ matrix.variant }}"
           docker run --rm \
+            -e "EXPECTED_VARIANT=${{ matrix.variant }}" \
             -v "${{ github.workspace }}/test:/test:ro" \
-            -v verify-cache:/cache \
-            "${{ env.IMAGE_TAG }}" \
+            -v "verify-godot-cache-${{ matrix.variant }}:/cache" \
+            "devcontainer-godot:verify-${{ matrix.variant }}" \
             bash /test/smoke.sh
 
       - name: Clean up test volumes
         if: always()
         run: |
-          docker volume rm -f verify-cache || true
+          docker volume rm -f "verify-godot-cache-${{ matrix.variant }}" || true

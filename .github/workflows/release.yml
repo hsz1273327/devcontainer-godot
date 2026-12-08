@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to build and push (e.g. debian12-v0.1.0, node22-v0.1.0)"
+        description: "Release tag to build and push (e.g. godot4.7.2-v0.1.0)"
         required: true
         type: string
 
@@ -18,67 +18,95 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
   PLATFORMS: linux/amd64,linux/arm64
-  RUNTIME_BUILD_ARG: RUNTIME_VERSION
 
 jobs:
-  smoke-test:
+  meta:
     runs-on: ubuntu-latest
     outputs:
-      full_tag: ${{ steps.meta.outputs.full_tag }}
-      runtime_version: ${{ steps.meta.outputs.runtime_version }}
-      runtime_tag: ${{ steps.meta.outputs.runtime_tag }}
+      full_tag: ${{ steps.parse.outputs.full_tag }}
+      godot_version: ${{ steps.parse.outputs.godot_version }}
+      godot_minor: ${{ steps.parse.outputs.godot_minor }}
+      semver: ${{ steps.parse.outputs.semver }}
+    steps:
+      - name: Parse release tag metadata
+        id: parse
+        run: |
+          TAG="${{ inputs.tag || github.event.release.tag_name || github.ref_name }}"
+          if [[ ! "${TAG}" =~ ^godot([0-9]+\.[0-9]+(\.[0-9]+)?)-v([0-9]+\.[0-9]+\.[0-9]+.*)$ ]]; then
+            echo "ERROR: Tag '${TAG}' must match pattern godot<major>.<minor>[.<patch>]-v<semver> (e.g. godot4.7.2-v0.1.0)" >&2
+            exit 1
+          fi
+          GODOT_VERSION="${BASH_REMATCH[1]}"
+          GODOT_MINOR="$(echo "${GODOT_VERSION}" | cut -d. -f1,2)"
+          SEMVER="${BASH_REMATCH[3]}"
+          echo "full_tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "godot_version=${GODOT_VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "godot_minor=${GODOT_MINOR}" >> "${GITHUB_OUTPUT}"
+          echo "semver=${SEMVER}" >> "${GITHUB_OUTPUT}"
+
+  smoke-test:
+    needs: meta
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [standard, dotnet]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
 
-      - name: Parse release tag metadata
-        id: meta
-        run: |
-          TAG="${{ inputs.tag || github.event.release.tag_name || github.ref_name }}"
-          if [[ ! "${TAG}" =~ ^([a-z][a-z-]*)([0-9]+(\.[0-9]+)*)-v[0-9]+\.[0-9]+\.[0-9]+.*$ ]]; then
-            echo "ERROR: Tag '${TAG}' must match pattern <runtime><version>-v<semver> (e.g. debian12-v0.1.0, go1.25-v0.1.0, node22-v0.1.0)" >&2
-            exit 1
-          fi
-          RUNTIME_NAME="${BASH_REMATCH[1]}"
-          RUNTIME_VERSION="${BASH_REMATCH[2]}"
-          echo "full_tag=${TAG}" >> "${GITHUB_OUTPUT}"
-          echo "runtime_version=${RUNTIME_VERSION}" >> "${GITHUB_OUTPUT}"
-          echo "runtime_tag=${RUNTIME_NAME}${RUNTIME_VERSION}" >> "${GITHUB_OUTPUT}"
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build native image for smoke test
+      - name: Build native image for smoke test (${{ matrix.variant }})
         uses: docker/build-push-action@v6
         with:
           context: .
           load: true
           build-args: |
-            ${{ env.RUNTIME_BUILD_ARG }}=${{ steps.meta.outputs.runtime_version }}
-          tags: devcontainer-template:release-test
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+            GODOT_VERSION=${{ needs.meta.outputs.godot_version }}
+            VARIANT=${{ matrix.variant }}
+          tags: devcontainer-godot:release-test-${{ matrix.variant }}
+          cache-from: type=gha,scope=release-${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=release-${{ matrix.variant }}
 
       - name: Run smoke tests
         run: |
-          docker volume create rel-cache
+          docker volume create "rel-godot-cache-${{ matrix.variant }}"
           docker run --rm \
-            -e "EXPECTED_RUNTIME_VERSION=${{ steps.meta.outputs.runtime_version }}" \
+            -e "EXPECTED_GODOT_VERSION=${{ needs.meta.outputs.godot_version }}" \
+            -e "EXPECTED_VARIANT=${{ matrix.variant }}" \
             -v "${{ github.workspace }}/test:/test:ro" \
-            -v rel-cache:/cache \
-            devcontainer-template:release-test \
+            -v "rel-godot-cache-${{ matrix.variant }}:/cache" \
+            "devcontainer-godot:release-test-${{ matrix.variant }}" \
             bash /test/smoke.sh
 
       - name: Clean up test volumes
         if: always()
         run: |
-          docker volume rm -f rel-cache || true
+          docker volume rm -f "rel-godot-cache-${{ matrix.variant }}" || true
 
   release:
-    needs: smoke-test
+    needs: [meta, smoke-test]
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: standard
+            tags: |
+              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.meta.outputs.full_tag }}
+              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:godot${{ needs.meta.outputs.godot_minor }}
+              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+            verify_tag: ${{ needs.meta.outputs.full_tag }}
+          - variant: dotnet
+            tags: |
+              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:godot${{ needs.meta.outputs.godot_version }}-dotnet-v${{ needs.meta.outputs.semver }}
+              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:godot${{ needs.meta.outputs.godot_minor }}-dotnet
+              ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:dotnet
+            verify_tag: godot${{ needs.meta.outputs.godot_version }}-dotnet-v${{ needs.meta.outputs.semver }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -98,24 +126,22 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push multi-arch image
+      - name: Build and push multi-arch image (${{ matrix.variant }})
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: ${{ env.PLATFORMS }}
           push: true
           build-args: |
-            ${{ env.RUNTIME_BUILD_ARG }}=${{ needs.smoke-test.outputs.runtime_version }}
-          tags: |
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.smoke-test.outputs.full_tag }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.smoke-test.outputs.runtime_tag }}
-            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+            GODOT_VERSION=${{ needs.meta.outputs.godot_version }}
+            VARIANT=${{ matrix.variant }}
+          tags: ${{ matrix.tags }}
+          cache-from: type=gha,scope=release-${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=release-${{ matrix.variant }}
 
-      - name: Verify multi-arch manifest
+      - name: Verify multi-arch manifest (${{ matrix.variant }})
         run: |
-          MANIFEST="$(docker buildx imagetools inspect "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ needs.smoke-test.outputs.full_tag }}")"
+          MANIFEST="$(docker buildx imagetools inspect "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ matrix.verify_tag }}")"
           echo "${MANIFEST}"
           IFS=',' read -ra ARCHS <<< "${{ env.PLATFORMS }}"
           for arch in "${ARCHS[@]}"; do
