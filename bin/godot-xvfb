@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CREATED_RUNTIME_DIR=""
+cleanup() {
+    if [ -n "${CREATED_RUNTIME_DIR}" ]; then
+        rm -rf "${CREATED_RUNTIME_DIR}"
+    fi
+}
+trap cleanup EXIT
+
+if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+    CREATED_RUNTIME_DIR="$(mktemp -d /tmp/runtime-XXXXXX)"
+    chmod 0700 "${CREATED_RUNTIME_DIR}"
+    export XDG_RUNTIME_DIR="${CREATED_RUNTIME_DIR}"
+else
+    mkdir -p "${XDG_RUNTIME_DIR}"
+    chmod 0700 "${XDG_RUNTIME_DIR}"
+fi
+
+SCREEN_SPEC="${GODOT_SCREEN:-1280x720x24}"
+RENDER_DRIVER="${GODOT_RENDERING_DRIVER:-opengl3}"
+
+if [ "${RENDER_DRIVER}" = "opengl3" ]; then
+    export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
+fi
+
+HAS_RENDER_DRIVER=0
+for arg in "$@"; do
+    case "${arg}" in
+        --rendering-driver|--rendering-driver=*)
+            HAS_RENDER_DRIVER=1
+            break
+            ;;
+    esac
+done
+
+EXTRA_ARGS=()
+if [ "${HAS_RENDER_DRIVER}" -eq 0 ]; then
+    EXTRA_ARGS+=(--rendering-driver "${RENDER_DRIVER}")
+fi
+
+xvfb-run -a -s "-screen 0 ${SCREEN_SPEC} -nolisten tcp" godot "${EXTRA_ARGS[@]}" "$@"
