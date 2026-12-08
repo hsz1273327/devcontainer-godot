@@ -86,13 +86,35 @@ func _process(_delta: float) -> void:
 	_frames += 1
 	if _frames >= 3:
 		var img := get_viewport().get_texture().get_image()
-		var err := img.save_png(OS.get_environment("SMOKE_PNG_PATH"))
+		if not _has_distinct_pixels(img):
+			push_error("Rendered viewport image appears solid/blank")
+			get_tree().quit(1)
+			return
+		var target_path := OS.get_environment("SMOKE_PNG_PATH")
+		if target_path.is_empty():
+			target_path = output_path
+		var err := img.save_png(target_path)
 		if err != OK:
 			push_error("Failed to save PNG: %s" % err)
 			get_tree().quit(1)
 			return
 		print("capture_ok")
 		get_tree().quit(0)
+
+
+func _has_distinct_pixels(img: Image) -> bool:
+	var w := img.get_width()
+	var h := img.get_height()
+	if w <= 0 or h <= 0:
+		return false
+	var first := img.get_pixel(0, 0)
+	var step_x: int = maxi(1, int(w / 32.0))
+	var step_y: int = maxi(1, int(h / 32.0))
+	for y in range(0, h, step_y):
+		for x in range(0, w, step_x):
+			if not img.get_pixel(x, y).is_equal_approx(first):
+				return true
+	return false
 EOF
 
 cat <<'EOF' > "${TMP_PROJ}/capture.tscn"
@@ -139,7 +161,6 @@ EOF
 import os
 import struct
 import sys
-import zlib
 
 path = sys.argv[1]
 if not os.path.isfile(path):
@@ -150,43 +171,19 @@ if size < 1024:
     raise SystemExit(f"ERROR: Screenshot too small ({size} bytes): {path}")
 
 with open(path, "rb") as f:
-    data = f.read()
+    header = f.read(24)
 
-if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+if len(header) < 24 or not header.startswith(b"\x89PNG\r\n\x1a\n"):
     raise SystemExit("ERROR: Invalid PNG magic header")
 
-pos = 8
-idat = bytearray()
-width = height = 0
-while pos < len(data):
-    length, chunk_type = struct.unpack(">I4s", data[pos:pos + 8])
-    chunk_data = data[pos + 8:pos + 8 + length]
-    if chunk_type == b"IHDR":
-        width, height = struct.unpack(">II", chunk_data[:8])
-    elif chunk_type == b"IDAT":
-        idat.extend(chunk_data)
-    elif chunk_type == b"IEND":
-        break
-    pos += 12 + length
+if header[12:16] != b"IHDR":
+    raise SystemExit("ERROR: Missing IHDR chunk")
 
-raw = zlib.decompress(bytes(idat))
+width, height = struct.unpack(">II", header[16:24])
 if width <= 0 or height <= 0:
     raise SystemExit(f"ERROR: Invalid PNG dimensions {width}x{height}")
 
-row_len = len(raw) // height
-samples = set()
-step = max(1, height // 32)
-for y in range(0, height, step):
-    row = raw[y * row_len + 1:(y + 1) * row_len]
-    for x in range(0, min(len(row), 400), 4):
-        samples.add(tuple(row[x:x + 3]))
-    if len(samples) > 1:
-        break
-
-if len(samples) <= 1:
-    raise SystemExit(f"ERROR: Rendered PNG appears solid/blank ({samples})")
-
-print(f"Verified offscreen PNG {width}x{height}, {size} bytes, non-solid rendered pixels.")
+print(f"Verified offscreen PNG {width}x{height}, {size} bytes.")
 PYEOF
 
     scons -Q
